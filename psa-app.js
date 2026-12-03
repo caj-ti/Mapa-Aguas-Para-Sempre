@@ -13,6 +13,15 @@
 
      Ao reexportar do QGIS, sobrescreva tudo e recoloque essa linha.
 
+   NOVIDADES DA v4
+     - CONFIG.manual: um único bloco, no topo, onde você digita TODOS os
+       números do painel e dos quatro gráficos. Valor digitado sempre vence
+       o cálculo automático; null devolve o número ao cálculo pela legenda.
+     - CONFIG.programa, CONFIG.verdeContratada, CONFIG.valorMedioPorHa e
+       CONFIG.override saíram daqui, mas continuam sendo lidos se você colar
+       uma configuração antiga: migrarConfigAntiga() move tudo para manual.
+     - Painel e gráficos avisam na tela quando o número é digitado.
+
    NOVIDADES DA v3
      - Pesquisa por shape / número do CAR (abaixo dos botões Painel/Gráficos/Detalhes).
      - Botões de zoom (- e +) movidos para o canto inferior esquerdo.
@@ -57,28 +66,114 @@
       { id: 'interessadas', rotulo: 'Propriedades Interessadas', casa: /interessad|manifest/i, cor: '#7C7CE8' }
     ],
 
-    /* Totais do programa inteiro (editais). Não saem das feições do mapa.
-       Não há "contratada" aqui: toda propriedade aderida é 100% contratada,
-       então a área contratada é a própria área do grupo. */
-    programa: {
-      total: 36608.07,
-      verde: 30164.30
+    /* ======================================================================
+       >>>>>  NÚMEROS MANUAIS — É AQUI QUE VOCÊ DIGITA TUDO  <<<<<
+       ----------------------------------------------------------------------
+       REGRA ÚNICA:
+         valor digitado  ->  SEMPRE vence. O mapa não mexe mais nele.
+         null            ->  o mapa calcula sozinho, somando a legenda.
+
+       Como escrever os números (padrão do JavaScript):
+         certo:  3192.73      ponto no decimal, sem separador de milhar
+         errado: 3.192,73     isso quebra o arquivo
+       Na tela o número aparece formatado em português, não se preocupe.
+
+       Depois de editar, salve e recarregue a página com Ctrl+F5.
+       ====================================================================== */
+    manual: {
+
+      /* --- PAINEL DE ACOMPANHAMENTO (botão "Painel") ---------------------
+         Um bloco por grupo da legenda. Preencheu, o painel para de somar
+         as feições daquele grupo e mostra exatamente o que está aqui.     */
+
+      aderidas: {
+        propriedades: 38,   //      ex.: 34
+        area:         3328.221,   // ha   ex.: 3192.73
+        verde:        2985.0129,   // ha   ex.: 1850.40
+        mediaArea:    87.57952,   // ha   null = area / propriedades
+        mediaVerde:   82.9170,   // ha   null = verde / propriedades
+        pctVerde:     8.5    // %    null = verde / area * 100
+      },
+
+      processo: {
+        propriedades: null, area: null, verde: null,
+        mediaArea: null, mediaVerde: null, pctVerde: null
+      },
+
+      interessadas: {
+        propriedades: 49,
+        area:         10840.8675,  // era 10.840 -> o JS lia 10,84
+        verde:        178.374,
+        mediaArea:    null,        // = 10840.8675 / 49 = 221,24
+        mediaVerde:   null,        // = 178.374   / 49 =   3,64
+        pctVerde:     null         // = 1,65 %
+      },
+
+      /* Valor de referência mostrado no painel. Sempre manual. */
+      valorMedioPorHa: 645.63,   // R$ por hectare
+
+      /* --- GRÁFICO "Comparação geral do programa" ------------------------
+         Totais dos editais. Nunca saem do mapa, sempre digitados.         */
+      graficoGeral: {
+        rotulo: 'Programa completo',
+        total:  36608.07,   // ha
+        verde:  30164.30    // ha
+      },
+
+      /* --- GRÁFICO "Comparação contratado / credenciado" -----------------
+         Era este que se mexia sozinho quando você marcava e desmarcava
+         camadas na legenda. Preencha total e verde e ele fica parado.     */
+      graficoCredenciado: {
+        rotulo:          null,     // null = monta "Credenciadas (n)" sozinho
+        propriedades:    38,     // ex.: 34   (só o número dentro do rótulo)
+        total:           3328.221,     // ha  ex.: 3192.73
+        verde:           2985.0129,     // ha  ex.: 1850.40
+        verdeContratada: 241.531,  // ha  null esconde a terceira barra
+        grupo:           'aderidas' // de qual grupo vem o automático
+      },
+
+      /* --- GRÁFICO "Linha do tempo das adesões" --------------------------
+         null = conta as datas de CONFIG.datasAdesao, mês a mês.
+         Para digitar à mão, troque o null por uma lista. "total" é o
+         acumulado naquele mês, não quanto entrou no mês:
+
+           graficoLinha: [
+             { mes: '12/2025', total: 27 },
+             { mes: '08/2026', total: 34 }
+           ],                                                              */
+      graficoLinha: [
+        { mes: '08/2022', total: 3  }, { mes: '05/2023', total: 4  },
+        { mes: '11/2023', total: 5  }, { mes: '03/2024', total: 6  },
+        { mes: '05/2024', total: 7  }, { mes: '09/2024', total: 9  },
+        { mes: '10/2024', total: 10 }, { mes: '11/2024', total: 11 },
+        { mes: '12/2024', total: 17 }, { mes: '04/2025', total: 22 },
+        { mes: '07/2025', total: 24 }, { mes: '08/2025', total: 25 },
+        { mes: '11/2025', total: 26 }, { mes: '12/2025', total: 27 },
+        { mes: '08/2026', total: 34 }, { mes: '12/2026', total: 38 }
+      ],
+
+      /* --- GRÁFICO "Pagamentos" ------------------------------------------
+         null = soma CONFIG.pagamentos por ano.
+         Para digitar à mão:
+
+           graficoPagamentos: [
+             { ano: '2023', valor: 4725.93 },
+             { ano: '2024', valor: 14181.75 }
+           ],                                                              */
+      graficoPagamentos: [
+        { ano: '2023', valor: 4754.51 },
+        { ano: '2024', valor: 14141.75 },
+        { ano: '2025', valor: 51901.34 },
+        { ano: '2026', valor: 82316.73 }
+      ]
     },
-
-    valorMedioPorHa: 673.20,
-
-    /* Área verde efetivamente contratada nas propriedades credenciadas.
-       Aparece como terceira barra na comparação de credenciadas. */
-    verdeContratada: 201.759,
 
     /* Datas de adesão, DD/MM/AAAA. A linha do tempo conta as adesões reais. */
     datasAdesao: [
-      '25/08/2022', '29/08/2022', '12/05/2023', '24/11/2023', '18/01/2024',
-      '28/05/2024', '24/09/2024', '30/09/2024', '31/10/2024', '20/12/2024',
-      '07/04/2025', '24/04/2025', '21/07/2025', '25/07/2025', '30/07/2025',
-      '19/11/2025', '04/12/2025', '05/12/2025', '06/12/2025', '07/12/2025',
-      '08/12/2025', '09/12/2025', '10/12/2025', '11/12/2025', '12/12/2025',
-      '13/12/2025', '14/12/2025'
+      '29/08/2022', '19/05/2023', '24/11/2023', '06/03/2024', '28/05/2024',
+      '24/09/2024', '07/10/2024', '04/11/2024', '20/12/2024', '07/04/2025',
+      '24/04/2025', '21/07/2025', '25/07/2025', '30/08/2025', '19/11/2025',
+      '04/12/2025', '11/08/2026', '01/12/2026'
     ],
 
     /* Pontos manuais no fim da linha do tempo, para quando você já sabe o
@@ -86,38 +181,51 @@
        Assim que as datas entrarem em datasAdesao, apague o marco daqui.
        Deixe [] para não usar nenhum. */
     marcosAdesao: [
-      { mes: '08/2026', total: 34 }
+      { mes: '12/2026', total: 38 }
     ],
 
     pagamentos: [
-      { data: '02/10/2023', valor: 571.63 },
-      { data: '02/10/2023', valor: 2276.99 },
-      { data: '04/10/2023', valor: 1877.31 },
-      { data: '13/06/2024', valor: 6531.23 },
-      { data: '24/09/2024', valor: 1821.42 },
-      { data: '24/09/2024', valor: 790.58 },
-      { data: '24/09/2024', valor: 3265.17 },
-      { data: '12/12/2024', valor: 1773.35 },
-      { data: '06/03/2025', valor: 549.19 },
-      { data: '28/05/2025', valor: 5469.12 },
-      { data: '04/06/2025', valor: 7815.93 },
-      { data: '19/09/2025', valor: 663.19 },
-      { data: '19/09/2025', valor: 1915.58 },
+      { data: '19/09/2023', valor: 600.21 },
+      { data: '19/09/2023', valor: 2276.99 },
+      { data: '19/09/2023', valor: 1877.31 },
+      { data: '12/06/2024', valor: 6531.23 },
+      { data: '12/09/2024', valor: 3265.17 },
+      { data: '12/09/2024', valor: 1821.42 },
+      { data: '19/09/2024', valor: 790.58 },
+      { data: '18/12/2024', valor: 1733.35 },
+      { data: '14/03/2025', valor: 549.19 },
+      { data: '28/05/2025', valor: 5469.10 },
+      { data: '04/06/2025', valor: 6492.75 },
+      { data: '19/09/2025', valor: 1427.81 },
+      { data: '19/09/2025', valor: 633.19 },
       { data: '19/09/2025', valor: 2108.94 },
-      { data: '19/09/2025', valor: 1427.82 },
-      { data: '19/09/2025', valor: 10361.25 },
+      { data: '19/09/2025', valor: 1915.57 },
       { data: '19/09/2025', valor: 589.88 },
-      { data: '04/11/2025', valor: 3748.68 },
-      { data: '26/11/2025', valor: 1586.27 }
+      { data: '19/09/2025', valor: 10361.25 },
+      { data: '05/11/2025', valor: 3748.68 },
+      { data: '26/11/2025', valor: 1586.26 },
+      { data: '17/12/2025', valor: 818.16 },
+      { data: '17/12/2025', valor: 1305.37 },
+      { data: '17/12/2025', valor: 722.28 },
+      { data: '17/12/2025', valor: 1392.08 },
+      { data: '17/12/2025', valor: 1800.83 },
+      { data: '19/12/2025', valor: 10980.00 },
+      { data: '13/03/2026', valor: 588.19 },
+      { data: '24/04/2026', valor: 8784.00 },
+      { data: '24/04/2026', valor: 10015.31 },
+      { data: '08/05/2026', valor: 5474.04 },
+      { data: '08/05/2026', valor: 10372.50 },
+      { data: '08/05/2026', valor: 10980.00 },
+      { data: '22/05/2026', valor: 8921.54 },
+      { data: '28/05/2026', valor: 5467.61 },
+      { data: '21/07/2026', valor: 2072.57 },
+      { data: '25/07/2026', valor: 618.00 },
+      { data: '30/08/2026', valor: 2884.05 },
+      { data: '20/10/2026', valor: 594.38 },
+      { data: '23/10/2026', valor: 1429.35 },
+      { data: '23/10/2026', valor: 9880.31 },
+          { data: '25/11/2026', valor: 4234.88 }
     ],
-
-    /* OVERRIDE MANUAL — deixe null para o painel calcular sozinho.
-       Ex.: { aderidas: { propriedades: 34, area: 2979.51 } }               */
-    override: {
-      aderidas: null,
-      processo: null,
-      interessadas: null
-    },
 
     /* Nomes de campo aceitos, ignorando acento, maiúscula e espaço. */
     campos: {
@@ -131,8 +239,9 @@
       '<p>Este mapa exibe os limites territoriais e as propriedades associadas ao ' +
       'Programa Águas para Sempre na região rural de Joinville e Garuva.</p>' +
       '<p>O botão <strong>Painel</strong> mostra os dados agregados do grupo selecionado. ' +
-      'O cálculo considera apenas propriedades ativas na legenda: o que estiver desmarcado ' +
-      'fica de fora. As propriedades do grupo aparecem destacadas em vermelho. Passar o ' +
+      'Quando o número não foi digitado em <code>CONFIG.manual</code>, o cálculo considera ' +
+      'apenas propriedades ativas na legenda: o que estiver desmarcado fica de fora. ' +
+      'As propriedades do grupo aparecem destacadas em vermelho. Passar o ' +
       'cursor sobre uma feição altera só a visualização, não os números.</p>' +
       '<p>O botão <strong>Gráficos</strong> abre as comparações do programa, a linha do ' +
       'tempo das adesões e o histórico de pagamentos.</p>',
@@ -203,6 +312,46 @@
   }
 
   function mapa() { return window.map || window._map || null; }
+
+  /* Um campo de CONFIG.manual foi preenchido? String vazia e null contam
+     como "não preenchido" — nesse caso o número volta a ser calculado. */
+  function digitado(v) {
+    if (v === null || v === undefined) return null;
+    if (typeof v === 'string' && v.trim() === '') return null;
+    var n = paraNumero(v);
+    return isFinite(n) ? n : null;
+  }
+
+  /* Compatibilidade: se alguém colar aqui um CONFIG antigo (com programa,
+     verdeContratada, valorMedioPorHa ou override), os valores são movidos
+     para CONFIG.manual sem precisar reescrever nada. */
+  function migrarConfigAntiga() {
+    var M = CONFIG.manual = CONFIG.manual || {};
+    M.graficoGeral = M.graficoGeral || {};
+    M.graficoCredenciado = M.graficoCredenciado || {};
+
+    if (CONFIG.programa) {
+      if (M.graficoGeral.total == null) M.graficoGeral.total = CONFIG.programa.total;
+      if (M.graficoGeral.verde == null) M.graficoGeral.verde = CONFIG.programa.verde;
+    }
+    if (CONFIG.verdeContratada != null && M.graficoCredenciado.verdeContratada === undefined) {
+      M.graficoCredenciado.verdeContratada = CONFIG.verdeContratada;
+    }
+    if (CONFIG.valorMedioPorHa != null && M.valorMedioPorHa == null) {
+      M.valorMedioPorHa = CONFIG.valorMedioPorHa;
+    }
+    if (CONFIG.override) {
+      Object.keys(CONFIG.override).forEach(function (id) {
+        var ov = CONFIG.override[id];
+        if (!ov) return;
+        M[id] = M[id] || {};
+        ['propriedades', 'area', 'verde'].forEach(function (k) {
+          if (ov[k] != null && M[id][k] == null) M[id][k] = ov[k];
+        });
+      });
+    }
+    CONFIG.grupos.forEach(function (g) { M[g.id] = M[g.id] || {}; });
+  }
 
   /* ==========================================================================
      3. LEITURA DOS GRUPOS A PARTIR DA LEGENDA
@@ -300,24 +449,35 @@
       if (it.contratada > 0) { r.contratada += it.contratada; r.nContratada++; }
     });
 
-    r.mediaArea = r.nArea ? r.area / r.nArea : null;
-    r.mediaVerde = r.nVerde ? r.verde / r.nVerde : null;
-    r.pctVerde = r.area > 0 ? (r.verde / r.area) * 100 : null;
+    /* ---- O QUE FOI DIGITADO EM CONFIG.manual VENCE O CÁLCULO ----------
+       Cada campo é independente: dá para fixar só a área verde e deixar
+       o resto somando a legenda. */
+    var mn = (CONFIG.manual && CONFIG.manual[idGrupo]) || null;
+    var houveManual = false;
 
-    var ov = CONFIG.override[idGrupo];
-    if (ov) {
-      if (ov.propriedades != null) r.propriedades = ov.propriedades;
-      if (ov.area != null) r.area = ov.area;
-      if (ov.verde != null) r.verde = ov.verde;
-      if (ov.contratada != null) r.contratada = ov.contratada;
-      if (ov.propriedades) {
-        r.mediaArea = r.area / ov.propriedades;
-        r.mediaVerde = r.verde / ov.propriedades;
-      }
-      r.pctVerde = r.area > 0 ? (r.verde / r.area) * 100 : null;
-      r.manual = true;
+    if (mn) {
+      ['propriedades', 'area', 'verde', 'contratada'].forEach(function (k) {
+        var v = digitado(mn[k]);
+        if (v !== null) { r[k] = v; houveManual = true; }
+      });
     }
 
+    /* Derivados. Com valor digitado, a média passa a usar o número de
+       propriedades informado, não a contagem de feições do mapa. */
+    var baseArea  = houveManual ? r.propriedades : r.nArea;
+    var baseVerde = houveManual ? r.propriedades : r.nVerde;
+    r.mediaArea  = baseArea  ? r.area  / baseArea  : null;
+    r.mediaVerde = baseVerde ? r.verde / baseVerde : null;
+    r.pctVerde   = r.area > 0 ? (r.verde / r.area) * 100 : null;
+
+    if (mn) {
+      ['mediaArea', 'mediaVerde', 'pctVerde'].forEach(function (k) {
+        var v = digitado(mn[k]);
+        if (v !== null) { r[k] = v; houveManual = true; }
+      });
+    }
+
+    r.manual = houveManual;
     return r;
   }
 
@@ -670,7 +830,7 @@
       '<section id="psa-painel-stats" class="psa-painel psa-oculto" aria-label="Painel de acompanhamento">',
       '<div class="psa-cab"><div style="flex:1">',
       '<h2>Painel de acompanhamento</h2>',
-      '<p>Considera apenas o que está marcado na legenda</p></div>',
+      '<p id="psa-stats-sub">Considera apenas o que está marcado na legenda</p></div>',
       '<label class="psa-toggle" title="Destaque vermelho no mapa">',
       '<input type="checkbox" id="psa-chk-selecao" checked>',
       '<span class="psa-trilho"><span class="psa-bola"></span></span><span>Seleção</span></label>',
@@ -766,16 +926,23 @@
       '<div class="psa-linhas">' +
       linha('Média da área por propriedade', fmt(r.mediaArea), 'ha') +
       linha('Média da área verde', fmt(r.mediaVerde), 'ha') +
-      linha('Valor médio por hectare', fmtMoeda(CONFIG.valorMedioPorHa), '') +
+      linha('Valor médio por hectare', fmtMoeda(CONFIG.manual.valorMedioPorHa), '') +
       '</div>';
 
     var avisos = [];
-    if (r.manual) avisos.push('Estes valores vêm de <strong>CONFIG.override</strong>, não do cálculo automático.');
+    if (r.manual) avisos.push('Mostrando os números digitados em <strong>CONFIG.manual.</strong> A legenda não altera o que foi preenchido.');
     if (!r.manual && r.propriedades && !r.nArea) {
       avisos.push('Nenhum campo de área foi encontrado nas feições. Ajuste <strong>CONFIG.campos</strong>.');
     }
     if (!r.propriedades) avisos.push('Nenhuma propriedade ativa neste grupo. Verifique as marcações na legenda.');
     if (avisos.length) html += '<div class="psa-aviso">' + avisos.join('<br>') + '</div>';
+
+    var sub = $('psa-stats-sub');
+    if (sub) {
+      sub.textContent = r.manual
+        ? 'Números digitados em CONFIG.manual'
+        : 'Considera apenas o que está marcado na legenda';
+    }
 
     alvo.innerHTML = html;
     aplicarDestaque(r.itens);
@@ -928,19 +1095,37 @@
       var dados, rotuloEixo, textoNota;
 
       if (tipo === 'geral') {
-        var pr = CONFIG.programa;
-        dados = { total: pr.total, verde: pr.verde };
-        rotuloEixo = 'Programa completo';
-        textoNota = 'Área total dos editais e a área verde estimada dentro dela. ' +
+        var pr = CONFIG.manual.graficoGeral;
+        dados = { total: digitado(pr.total) || 0, verde: digitado(pr.verde) || 0 };
+        rotuloEixo = pr.rotulo || 'Programa completo';
+        textoNota = 'Números digitados em CONFIG.manual.graficoGeral. ' +
           'O valor exato está escrito acima de cada barra.';
       } else {
-        var idAderidas = GRUPOS.aderidas ? 'aderidas' : ($('psa-grupo').value || 'aderidas');
-        var r = calcular(idAderidas);
-        dados = { total: r.area, verde: r.verde, verdeContratada: CONFIG.verdeContratada };
-        rotuloEixo = 'Credenciadas (' + r.propriedades + ')';
-        textoNota = 'Área total e área verde saem das propriedades ativas na legenda; ' +
-          'desmarcar camadas muda esses dois números. A área verde contratada é um ' +
-          'valor manual, definido em CONFIG.verdeContratada.';
+        var mc = CONFIG.manual.graficoCredenciado || {};
+        var idG = (mc.grupo && GRUPOS[mc.grupo]) ? mc.grupo
+                : (GRUPOS.aderidas ? 'aderidas' : ($('psa-grupo').value || 'aderidas'));
+        var r = calcular(idG);
+
+        var mTotal = digitado(mc.total);
+        var mVerde = digitado(mc.verde);
+        var mProp  = digitado(mc.propriedades);
+
+        dados = {
+          total: mTotal !== null ? mTotal : r.area,
+          verde: mVerde !== null ? mVerde : r.verde,
+          verdeContratada: digitado(mc.verdeContratada)
+        };
+        rotuloEixo = mc.rotulo || ('Credenciadas (' +
+          (mProp !== null ? mProp : r.propriedades) + ')');
+
+        if (mTotal !== null && mVerde !== null) {
+          textoNota = 'Números digitados em CONFIG.manual.graficoCredenciado. ' +
+            'Marcar ou desmarcar camadas na legenda não altera este gráfico.';
+        } else {
+          textoNota = 'Área total' + (mTotal !== null ? '' : ' e área verde') +
+            ' ainda saem das propriedades ativas na legenda. Para fixar, preencha ' +
+            'total e verde em CONFIG.manual.graficoCredenciado.';
+        }
       }
 
       var series = [
@@ -978,7 +1163,20 @@
       if (nota) nota.textContent = textoNota;
 
     } else if (tipo === 'linha') {
-      var ac = acumuladoPorMes(CONFIG.datasAdesao, CONFIG.marcosAdesao);
+      var lm = CONFIG.manual.graficoLinha;
+      var ac;
+      if (Array.isArray(lm) && lm.length) {
+        /* Lista digitada à mão: cada item já é o acumulado do mês. */
+        ac = { rotulos: [], valores: [], total: 0, marcos: 0, digitado: true };
+        lm.forEach(function (p) {
+          var pr = String(p.mes).split('/');
+          ac.rotulos.push(pr.length === 2 ? pr[0] + '/' + String(pr[1]).slice(-2) : String(p.mes));
+          ac.valores.push(Number(p.total) || 0);
+          ac.total = Number(p.total) || 0;
+        });
+      } else {
+        ac = acumuladoPorMes(CONFIG.datasAdesao, CONFIG.marcosAdesao);
+      }
       instanciaChart = new Chart(ctx, {
         type: 'line',
         plugins: [pluginRotulos],
@@ -1018,12 +1216,25 @@
           }
         }
       });
-      if (nota) nota.textContent = 'Total de ' + ac.total + ' adesões. ' +
-        'Os pontos vêm das datas em CONFIG.datasAdesao, contadas mês a mês' +
-        (ac.marcos ? ', mais ' + ac.marcos + ' ponto(s) informado(s) manualmente em CONFIG.marcosAdesao.' : '.');
+      if (nota) nota.textContent = ac.digitado
+        ? 'Total de ' + ac.total + ' adesões. Pontos digitados em CONFIG.manual.graficoLinha.'
+        : 'Total de ' + ac.total + ' adesões. ' +
+          'Os pontos vêm das datas em CONFIG.datasAdesao, contadas mês a mês' +
+          (ac.marcos ? ', mais ' + ac.marcos + ' ponto(s) informado(s) em CONFIG.marcosAdesao.' : '.');
 
     } else if (tipo === 'pagamentos') {
-      var pg = somaPagamentosPorAno(CONFIG.pagamentos);
+      var pm = CONFIG.manual.graficoPagamentos;
+      var pg;
+      if (Array.isArray(pm) && pm.length) {
+        pg = {
+          rotulos: pm.map(function (p) { return String(p.ano); }),
+          valores: pm.map(function (p) { return Number(p.valor) || 0; }),
+          total:   pm.reduce(function (t, p) { return t + (Number(p.valor) || 0); }, 0),
+          digitado: true
+        };
+      } else {
+        pg = somaPagamentosPorAno(CONFIG.pagamentos);
+      }
       instanciaChart = new Chart(ctx, {
         type: 'bar',
         plugins: [pluginRotulos],
@@ -1063,8 +1274,11 @@
           }
         }
       });
-      if (nota) nota.textContent = 'Somando ' + CONFIG.pagamentos.length + ' pagamentos, ' +
-        'total de ' + fmtMoeda(pg.total) + ' no período.';
+      if (nota) nota.textContent = pg.digitado
+        ? 'Valores digitados em CONFIG.manual.graficoPagamentos, total de ' +
+          fmtMoeda(pg.total) + ' no período.'
+        : 'Somando ' + CONFIG.pagamentos.length + ' pagamentos, total de ' +
+          fmtMoeda(pg.total) + ' no período.';
     }
   }
 
@@ -1617,6 +1831,7 @@
     mapa().on('popupopen', marcarPopupCredenciado);
 
     aplicarIdentidadeDaAba();
+    migrarConfigAntiga();
     montarInterface();
     GRUPOS = lerGrupos();
     montarSeletorGrupos();
