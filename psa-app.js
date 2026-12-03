@@ -20,7 +20,6 @@
      - CONFIG.programa, CONFIG.verdeContratada, CONFIG.valorMedioPorHa e
        CONFIG.override saíram daqui, mas continuam sendo lidos se você colar
        uma configuração antiga: migrarConfigAntiga() move tudo para manual.
-     - Painel e gráficos avisam na tela quando o número é digitado.
 
    NOVIDADES DA v3
      - Pesquisa por shape / número do CAR (abaixo dos botões Painel/Gráficos/Detalhes).
@@ -830,7 +829,7 @@
       '<section id="psa-painel-stats" class="psa-painel psa-oculto" aria-label="Painel de acompanhamento">',
       '<div class="psa-cab"><div style="flex:1">',
       '<h2>Painel de acompanhamento</h2>',
-      '<p id="psa-stats-sub">Considera apenas o que está marcado na legenda</p></div>',
+      '<p>Considera apenas o que está marcado na legenda</p></div>',
       '<label class="psa-toggle" title="Destaque vermelho no mapa">',
       '<input type="checkbox" id="psa-chk-selecao" checked>',
       '<span class="psa-trilho"><span class="psa-bola"></span></span><span>Seleção</span></label>',
@@ -930,19 +929,11 @@
       '</div>';
 
     var avisos = [];
-    if (r.manual) avisos.push('Mostrando os números digitados em <strong>CONFIG.manual.</strong> A legenda não altera o que foi preenchido.');
     if (!r.manual && r.propriedades && !r.nArea) {
       avisos.push('Nenhum campo de área foi encontrado nas feições. Ajuste <strong>CONFIG.campos</strong>.');
     }
     if (!r.propriedades) avisos.push('Nenhuma propriedade ativa neste grupo. Verifique as marcações na legenda.');
     if (avisos.length) html += '<div class="psa-aviso">' + avisos.join('<br>') + '</div>';
-
-    var sub = $('psa-stats-sub');
-    if (sub) {
-      sub.textContent = r.manual
-        ? 'Números digitados em CONFIG.manual'
-        : 'Considera apenas o que está marcado na legenda';
-    }
 
     alvo.innerHTML = html;
     aplicarDestaque(r.itens);
