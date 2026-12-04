@@ -13,6 +13,12 @@
 
      Ao reexportar do QGIS, sobrescreva tudo e recoloque essa linha.
 
+   NOVIDADES DA v5
+     - window.psaApp.aplicarMetricas() e .lerMetricas(): permitem que os
+       números sejam editados pelo site, sem mexer no código. Quem faz isso
+       é o psa-metricas.js (login pelo Firebase). Sem esse arquivo, o mapa
+       funciona exatamente como antes, lendo só o CONFIG daqui.
+
    NOVIDADES DA v4
      - CONFIG.manual: um único bloco, no topo, onde você digita TODOS os
        números do painel e dos quatro gráficos. Valor digitado sempre vence
@@ -1816,6 +1822,30 @@
     } catch (err) {}
   }
 
+  /* Copia dados para dentro de CONFIG.manual sem destruir o que não veio.
+     Objeto entra campo a campo; lista substitui a lista inteira. */
+  function mesclarManual(destino, origem) {
+    Object.keys(origem).forEach(function (k) {
+      var v = origem[k];
+      if (Array.isArray(v)) {
+        destino[k] = v.slice();
+      } else if (v && typeof v === 'object') {
+        if (!destino[k] || typeof destino[k] !== 'object' || Array.isArray(destino[k])) destino[k] = {};
+        mesclarManual(destino[k], v);
+      } else {
+        destino[k] = v;
+      }
+    });
+  }
+
+  /* Depois de trocar os números, redesenha só o que estiver aberto. */
+  function redesenharPaineisAbertos() {
+    try {
+      if (!$('psa-painel-stats').classList.contains('psa-oculto')) atualizarPainel();
+      if (!$('psa-painel-chart').classList.contains('psa-oculto')) desenharGrafico();
+    } catch (e) {}
+  }
+
   function iniciar() {
     if (!mapa()) { setTimeout(iniciar, 150); return; }
 
@@ -1854,6 +1884,24 @@
       calcular: calcular,
       atualizar: atualizarPainel,
       redesenhar: desenharGrafico,
+
+      /* Recebe métricas vindas de fora (psa-metricas.js lê do Firestore) e
+         as despeja em CONFIG.manual. Mesma regra de sempre: o que chega
+         preenchido vence; null devolve o número ao cálculo automático.
+         Se o arquivo de métricas não existir, nada disso roda e o mapa
+         continua usando só o que está escrito aqui no CONFIG. */
+      aplicarMetricas: function (dados) {
+        if (!dados || typeof dados !== 'object') return false;
+        mesclarManual(CONFIG.manual, dados);
+        redesenharPaineisAbertos();
+        return true;
+      },
+
+      /* Devolve uma cópia do CONFIG.manual, para o editor preencher o
+         formulário com o que está valendo agora. */
+      lerMetricas: function () {
+        return JSON.parse(JSON.stringify(CONFIG.manual));
+      },
       pesquisar: function (t) {
         return pesquisar(t).map(function (a) {
           return { camada: a.it.rotulo, titulo: tituloDaFeicao(a.it), campo: a.campo.k, valor: a.campo.v, score: a.score };
@@ -1861,6 +1909,10 @@
       },
       reindexar: function () { BUSCA.indice = null; return construirIndice().length; }
     };
+
+    /* psa-metricas.js escuta isto para saber que já pode aplicar os
+       números que leu do Firestore. */
+    try { document.dispatchEvent(new CustomEvent('psa:pronto')); } catch (e) {}
   }
 
   if (document.readyState === 'loading') {
